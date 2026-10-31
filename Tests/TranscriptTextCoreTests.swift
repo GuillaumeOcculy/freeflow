@@ -12,6 +12,39 @@ enum TranscriptTextCoreTests {
         testUnicodeHyphensAreNormalized()
         testModeSpecificSanitization()
         testInstructionExecutionGuard()
+        testHTTPErrorMessages()
+    }
+
+    private static func testHTTPErrorMessages() {
+        let host = "api.example.com"
+        let blocked = TranscriptionHTTPErrorMessage.message(
+            status: 403,
+            host: host,
+            responseBody: #"{"error":{"message":"Access denied. Please check your network settings."}}"#
+        )
+        TestSupport.expect(blocked.contains("VPN"), "Network block should point at the VPN: \(blocked)")
+
+        let challenge = TranscriptionHTTPErrorMessage.message(
+            status: 403,
+            host: host,
+            responseBody: "<html><title>Attention Required! | Cloudflare</title></html>"
+        )
+        TestSupport.expect(challenge.contains("VPN"), "Cloudflare challenge should point at the VPN: \(challenge)")
+
+        let scope = TranscriptionHTTPErrorMessage.message(
+            status: 403,
+            host: host,
+            responseBody: #"{"error":{"message":"Synthetic permission error."}}"#
+        )
+        TestSupport.expect(scope.contains("scopes"), "Other 403s should still blame the key: \(scope)")
+
+        // The toast truncates at 90 characters.
+        for status in [400, 401, 403, 404, 413, 429, 500, 418] {
+            let message = TranscriptionHTTPErrorMessage.message(status: status, host: "api.groq.com")
+            TestSupport.expect(message.count <= 90, "HTTP \(status) message too long for the toast: \(message)")
+        }
+        TestSupport.expect(blocked.replacingOccurrences(of: host, with: "api.groq.com").count <= 90,
+                           "VPN message too long for the toast")
     }
 
     private static func testJSONTranscriptParsing() {

@@ -2352,6 +2352,11 @@ final class AppState: ObservableObject, @unchecked Sendable {
     /// classifying by the locale-independent `URLError.Code` rather than the
     /// system's English description (which varies across releases and locales).
     private func formattedTranscriptionError(_ error: Error) -> String {
+        // Already a one-line message written for the toast; the
+        // "Submission failed:" prefix would push it past the length cap.
+        if case TranscriptionError.submissionFailed(let message) = error {
+            return message
+        }
         if let code = Self.urlErrorCode(in: error) {
             switch code {
             case .notConnectedToInternet, .networkConnectionLost,
