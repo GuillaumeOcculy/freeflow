@@ -463,18 +463,19 @@ final class RecordingOverlayManager {
         }
 
         if overlayState.phase == .feedback {
-            // Error toasts size to the message length so short messages do
-            // not get the same wide pill as long ones. ~6.8pt per character
-            // plus 60pt of icon and padding chrome, clamped to 180-420pt so
-            // very short messages stay readable and very long ones do not
-            // stretch the pill across the menu bar. Bare failure-X marker
-            // (no message) keeps the original 92pt.
+            // Error toasts size to the message so short messages do not get
+            // the same wide pill as long ones: the measured text plus 60pt of
+            // icon and padding chrome, clamped to 180-720pt. Toasts sit at the
+            // bottom of the screen, so the cap only has to keep a message on
+            // one line, not clear the menu bar. Bare failure-X marker (no
+            // message) keeps the original 92pt.
             let feedbackWidth: CGFloat = {
                 guard let msg = overlayState.errorMessage, !msg.isEmpty else {
                     return 92
                 }
-                let estimated = CGFloat(msg.count) * 6.8 + 60
-                return min(420, max(180, estimated))
+                let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+                let textWidth = ceil((msg as NSString).size(withAttributes: [.font: font]).width)
+                return min(720, max(180, textWidth + 60))
             }()
             guard screenHasNotch else { return feedbackWidth }
             return max(notchWidth, feedbackWidth)
