@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import CoreMedia
 import Foundation
 import os.log
@@ -146,8 +147,36 @@ final class AudioRecorder: NSObject, ObservableObject, AVCaptureAudioDataOutputS
         AudioDevice.captureDevices().first(where: { $0.uniqueID == uid })
     }
 
+    /// The system default input, except when it is a Bluetooth headset.
+    /// Opening a headset microphone (AirPods and the like) switches the
+    /// headset to its call profile: roughly a second of silence that swallows
+    /// the first words, narrowband audio that hurts transcription, and
+    /// degraded playback until the session ends. macOS makes a headset the
+    /// default input as soon as it connects, so the built-in microphone is
+    /// used instead whenever one exists. A device the user picks explicitly
+    /// is never substituted.
     private static func defaultCaptureDevice() -> AVCaptureDevice? {
-        AVCaptureDevice.default(for: .audio) ?? AudioDevice.captureDevices().first
+        let devices = AudioDevice.captureDevices()
+        guard let systemDefault = AVCaptureDevice.default(for: .audio) ?? devices.first else {
+            return nil
+        }
+        guard isBluetooth(systemDefault) else { return systemDefault }
+
+        guard let builtIn = devices.first(where: {
+            UInt32(bitPattern: $0.transportType) == kAudioDeviceTransportTypeBuiltIn
+        }) else {
+            os_log(.info, log: recordingLog, "default input %{public}@ is Bluetooth and no built-in microphone exists — keeping it", systemDefault.localizedName)
+            return systemDefault
+        }
+
+        os_log(.info, log: recordingLog, "default input %{public}@ is Bluetooth — using built-in microphone %{public}@ instead", systemDefault.localizedName, builtIn.localizedName)
+        return builtIn
+    }
+
+    private static func isBluetooth(_ device: AVCaptureDevice) -> Bool {
+        let transport = UInt32(bitPattern: device.transportType)
+        return transport == kAudioDeviceTransportTypeBluetooth
+            || transport == kAudioDeviceTransportTypeBluetoothLE
     }
 
     private func preferredCaptureDevice(

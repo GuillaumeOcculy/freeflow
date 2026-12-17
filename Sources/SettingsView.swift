@@ -1312,7 +1312,7 @@ struct GeneralSettingsView: View {
 
     private var microphoneSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Select which microphone to use for recording.")
+            Text("Select which microphone to use for recording. System Default skips Bluetooth headsets such as AirPods and uses the Mac's built-in microphone: a headset microphone cuts the first words and lowers transcription quality.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
